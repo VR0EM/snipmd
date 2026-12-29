@@ -1,14 +1,18 @@
-// WCAG AA for every colour pair the app uses for text and for controls, in both themes. Reads the
-// tokens straight from main.css, so a palette change that breaks contrast fails here.
+// WCAG AA for every colour pair the app uses for text and for controls, in light and dark, and for the
+// example themes in docs/themes/. Reads the tokens straight from main.css and theme.json, so a palette
+// change that breaks contrast fails here.
 import { describe, expect, it } from 'vitest';
 import css from './main.css?raw';
+import { TOKENS } from '../themes';
+import type { Theme } from '../types';
 
 function tokens(block: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})\s*;/gi)) out[m[1]] = m[2];
+  for (const m of block.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6})\s*;/gi)) out[m[1]] = m[2];
   return out;
 }
-const light = tokens(css.slice(css.indexOf(':root {'), css.indexOf('@media (prefers-color-scheme: dark)')));
+const root = css.slice(css.indexOf(':root {'), css.indexOf('@media (prefers-color-scheme: dark)'));
+const light = tokens(root);
 const darkBlock = css.slice(css.indexOf('@media (prefers-color-scheme: dark)'));
 const dark = { ...light, ...tokens(darkBlock.slice(0, darkBlock.indexOf('\n}\n'))) };
 
@@ -39,10 +43,34 @@ const PAIRS: [string, string, number][] = [
   ['pet-body', 'chrome', 3], ['pet-claw', 'chrome', 3], ['pet-eye', 'pet-body', 3], ['pet-pupil', 'pet-eye', 3]
 ];
 
-describe.each([['light', light], ['dark', dark]] as const)('%s theme', (_name, t) => {
-  it.each(PAIRS)('%s on %s ≥ %s:1', (fg, bg, min) => {
-    expect(t[fg], fg).toBeDefined();
-    expect(t[bg], bg).toBeDefined();
-    expect(ratio(t[fg], t[bg])).toBeGreaterThanOrEqual(min);
+/** A theme does not reach the info bar, so its pairs stay those of the app. */
+const onPage = PAIRS.filter(([, bg]) => TOKENS.has(`--${bg}`));
+const examples = Object.entries(import.meta.glob<Theme>('../../docs/themes/*/theme.json', { eager: true, import: 'default' })).flatMap(
+  ([path, theme]) => {
+    const name = path.split('/').at(-2)!;
+    return [[`${name} light`, { ...light, ...theme.light }, onPage], [`${name} dark`, { ...dark, ...theme.dark }, onPage]] as const;
+  }
+);
+
+it('finds the example themes', () => expect(examples.length).toBeGreaterThan(0));
+
+describe.each([['light', light, PAIRS], ['dark', dark, PAIRS], ...examples] as const)('%s', (_name, t, pairs) => {
+  it.each(pairs)('%s on %s ≥ %s:1', (fg, bg, min) => {
+    const [front, back] = [t[`--${fg}`], t[`--${bg}`]];
+    expect(front, fg).toBeDefined();
+    expect(back, bg).toBeDefined();
+    expect(ratio(front, back)).toBeGreaterThanOrEqual(min);
   });
+});
+
+it('every colour, font and text size is either for themes or left out on purpose', () => {
+  const keep = [
+    '--fs-caption', '--fs-ui', // the bars' own measures
+    '--accent-hover', '--on-accent', // only on the info bar's main button
+    '--info-bg', '--info-fg', '--warn-bg', '--warn-fg', '--error-bg', '--error-fg', '--danger',
+    '--pet-body', '--pet-claw', '--pet-eye', '--pet-pupil', '--img-shadow'
+  ];
+  const layout = /^--(s\d|r-|t-|bar-h|ease)/; // space, radius and motion are never a theme's
+  const names = [...root.matchAll(/^ {2}(--[\w-]+):/gm)].map((x) => x[1]).filter((name) => !layout.test(name));
+  expect([...TOKENS.keys(), ...keep].sort()).toEqual(names.sort());
 });

@@ -1,5 +1,5 @@
 // Session persistence: %APPDATA%/com.snipmd.desktop/session.json is the only store (SPEC §7).
-import type { ClosedTab, Expected, SessionFile, TabState, TextFormat } from './types';
+import type { ClosedTab, Expected, SessionFile, TabState, TextFormat, Theme } from './types';
 import { loadSessionRaw, saveSessionRaw } from './ipc';
 import { clearInfo, showError } from './infobar';
 import { normPath } from './paths';
@@ -98,6 +98,16 @@ function parseFormat(raw: unknown): TextFormat | null {
   return f && typeof f.crlf === 'boolean' && typeof f.bom === 'boolean' ? { crlf: f.crlf, bom: f.bom } : null;
 }
 
+/** The values were checked when the theme was read (themes.ts), too much code to load at startup. This keeps
+ *  a damaged session from setting more than custom properties. */
+function parseTheme(raw: unknown): Theme | null {
+  const t = raw as { id?: unknown; light?: unknown; dark?: unknown } | null;
+  if (typeof t?.id !== 'string') return null;
+  const tokens = (v: unknown) =>
+    Object.fromEntries(Object.entries(v ?? {}).filter((e): e is [string, string] => e[0].startsWith('--') && typeof e[1] === 'string'));
+  return { id: t.id, light: tokens(t.light), dark: tokens(t.dark) };
+}
+
 /** Parses session.json leniently, including the prototype's format. Returns null when nothing usable is in it. */
 export function parseSession(raw: string | null): SessionFile | null {
   if (!raw) return null;
@@ -123,6 +133,7 @@ export function parseSession(raw: string | null): SessionFile | null {
     lastFolder: typeof d.lastFolder === 'string' && d.lastFolder ? d.lastFolder : null,
     tabs,
     closedTabs,
-    settings: parseSettings(d.settings)
+    settings: parseSettings(d.settings),
+    theme: parseTheme(d.theme)
   };
 }

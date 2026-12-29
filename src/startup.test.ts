@@ -18,10 +18,13 @@ const m = vi.hoisted(() => ({
   openPaths: vi.fn((_paths: string[]): Promise<void> => new Promise(() => {})), // a read that never ends
   newUntitled: vi.fn(async () => {}),
   showError: vi.fn(),
-  showInfo: vi.fn()
+  showInfo: vi.fn(),
+  listPlugins: vi.fn(async () => []),
+  atRestore: vi.fn()
 }));
 vi.mock('./ipc', () => ({
   getCliStartupFiles: async () => ['C:/n/hung.md'],
+  listPlugins: m.listPlugins,
   onCloseRequested: m.onCloseRequested,
   onForwardedFiles: m.onForwardedFiles,
   onFilesDropped: m.onFilesDropped,
@@ -44,12 +47,15 @@ vi.mock('./tabs', () => ({
   openPath: async () => {},
   openPaths: m.openPaths,
   preloadReader: () => {},
-  restore: async () => void m.order.push('restore'),
+  restore: async () => {
+    m.order.push('restore');
+    m.atRestore();
+  },
   startSessionWrites: () => void m.order.push('session writes'),
   toggleMode: async () => {}
 }));
 vi.mock('./saving', () => ({ flushDirty: async () => {}, saveAs: async () => {}, saveTab: async () => true, scheduleAutosave: () => {} }));
-vi.mock('./session', () => ({ loadSession: m.loadSession }));
+vi.mock('./session', () => ({ loadSession: m.loadSession, scheduleSessionSave: () => {} }));
 vi.mock('./external', () => ({ startExternalWatch: () => void m.order.push('watch') }));
 vi.mock('./perf', () => ({ markReady: () => {}, markStep: () => {} }));
 vi.mock('./drop', () => ({ handleDrop: async () => {} }));
@@ -60,8 +66,15 @@ vi.mock('./closedTabs', () => ({ closeTabWithRestore: async () => {}, restoreClo
 
 import { startApp } from './app';
 
+/** A page of its own for each start. */
+function root(): HTMLElement {
+  const el = document.createElement('div');
+  document.body.replaceChildren(el);
+  return el;
+}
+
 it('a hung read of a command-line or Finder file leaves session writes, the close and quit flush, forwarded files, Finder, the menu and drops working', async () => {
-  void startApp(document.createElement('div'));
+  void startApp(root());
   await new Promise((r) => setTimeout(r, 20));
   expect(m.order).toEqual(['restore', 'session writes', 'watch']);
   expect(m.onCloseRequested).toHaveBeenCalled();
@@ -73,10 +86,24 @@ it('a hung read of a command-line or Finder file leaves session writes, the clos
   expect(m.onPasteText).toHaveBeenCalled();
 });
 
+it("the session's theme is on the top bar and the page before the tabs come back, and its folder is read after the start", async () => {
+  const theme = { id: 'x', light: { '--bg': '#123456' }, dark: { '--bg': '#123456' } };
+  m.loadSession.mockResolvedValueOnce({ session: { version: 3, activeTabId: '', lastFolder: null, tabs: [], closedTabs: [], theme }, setAside: null });
+  m.openPaths.mockImplementationOnce(async () => {});
+  m.atRestore.mockImplementationOnce(() => {
+    const themed = [...document.querySelectorAll<HTMLElement>('*')].filter((el) => el.style.getPropertyValue('--bg') === '#123456');
+    expect(themed.map((el) => el.id)).toEqual(['titlebar', 'workspace']); // not the page or an info bar
+    expect(m.listPlugins).not.toHaveBeenCalled();
+  });
+  await startApp(root());
+  expect(m.atRestore).toHaveReturned();
+  await vi.waitFor(() => expect(m.listPlugins).toHaveBeenCalledTimes(1));
+});
+
 it('a session that could not be read or kept aside is not overwritten: no session writes, and a lasting error', async () => {
   m.order.length = 0;
   m.loadSession.mockRejectedValueOnce('session.json cannot be read (locked) and could not be kept aside');
-  void startApp(document.createElement('div'));
+  void startApp(root());
   await new Promise((r) => setTimeout(r, 20));
   expect(m.order).not.toContain('session writes');
   expect(m.showError).toHaveBeenCalledWith(expect.stringContaining('session'), expect.anything(), 'session');
@@ -85,7 +112,7 @@ it('a session that could not be read or kept aside is not overwritten: no sessio
 it('a session that was set aside is named in a lasting bar, and the new session is written', async () => {
   m.order.length = 0;
   m.loadSession.mockResolvedValueOnce({ session: null, setAside: 'C:/data/session.unreadable-1.json' });
-  void startApp(document.createElement('div'));
+  void startApp(root());
   await new Promise((r) => setTimeout(r, 20));
   expect(m.order).toContain('session writes');
   expect(m.showInfo).toHaveBeenCalledWith(expect.objectContaining({ key: 'session-aside', text: expect.stringContaining('session.unreadable-1.json') }));
@@ -96,7 +123,7 @@ it('a first start whose only file cannot be read opens an empty tab', async () =
   m.loadSession.mockResolvedValueOnce({ session: null, setAside: null });
   let failed!: () => void;
   m.openPaths.mockReturnValueOnce(new Promise((r) => (failed = r))); // openPath shows the error itself and never rejects
-  const started = startApp(document.createElement('div'));
+  const started = startApp(root());
   await new Promise((r) => setTimeout(r, 20));
   expect(m.newUntitled).not.toHaveBeenCalled(); // not while the file may still open
   failed();
@@ -106,6 +133,6 @@ it('a first start whose only file cannot be read opens an empty tab', async () =
   m.newUntitled.mockClear();
   m.loadSession.mockResolvedValueOnce({ session: null, setAside: null });
   m.openPaths.mockImplementationOnce(async () => void m.tabs.push({ id: 'opened' }));
-  await startApp(document.createElement('div'));
+  await startApp(root());
   expect(m.newUntitled).not.toHaveBeenCalled(); // the file opened: no empty tab next to it
 });

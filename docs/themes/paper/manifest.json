@@ -1,0 +1,7 @@
+{
+  "apiVersion": 0,
+  "id": "paper",
+  "name": "Paper",
+  "version": "1.0",
+  "theme": "theme.json"
+}

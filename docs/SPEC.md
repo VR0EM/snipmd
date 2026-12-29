@@ -24,7 +24,7 @@ Everything in this spec serves these three steps. The keys are the Windows ones;
 2. **Undo over confirm.** Closing a tab asks nothing, but it can always be restored. Confirmation dialogs are friction and get clicked away blindly.
 3. **Never lose anything.** After a crash, Alt+F4, power loss or a pulled USB stick, everything is back on restart, including untitled tabs and their images.
 4. **Plain files.** A note is a `.md` file with its own image folder next to it (`labo-04.md` + `labo-04.assets/`). It opens without loss in VS Code, Obsidian and GitHub. No database, no custom format.
-5. **Invisible chrome.** One 34px bar with tabs. No sidebar, no theme picker, no status bar with word counts. The text is the interface.
+5. **Invisible chrome.** One 34px bar with tabs. No sidebar, no theme button, no status bar with word counts. The text is the interface.
 6. **Fast, or it doesn't go in.** Every feature fits the budgets in §9. A feature that costs startup time does not ship.
 
 ## 4. Window and UI
@@ -45,12 +45,17 @@ Everything in this spec serves these three steps. The keys are the Windows ones;
   - **Match count in find**: on by default.
   - **Spell check**: off by default (§5).
   - **Show Snip**: on by default.
+- **Themes.** *Theme…* in the command menu opens a list in the same bar: *Default*, every theme in `%APPDATA%/com.snipmd.desktop/plugins/`, and *Open Themes Folder*. Picking a theme applies it at once and leaves the list open. None is on by default, and SnipMD brings none along.
+  - A theme is a folder with a `manifest.json` and a `theme.json`. It sets the app's colours, its fonts (from those on the system) and the two text sizes of the note, for light and for dark. [`themes.md`](themes.md) has the format.
+  - It changes the top bar and the page. The info bar and Snip keep their own look, so no theme can hide or imitate a message.
+  - A theme with an entry that is not allowed is refused as a whole, and the info bar names the first one.
+  - The theme is there from the first frame at the next start. An edited theme is read again shortly after the start; one that can no longer be used is reported and keeps its last good look, and one whose folder is gone gives way to the default.
 - **Snip** is an 11×11 pixel crab that lives right of the `+` button, about 22 px tall (22 px at 100%, 150% and 200%), sized to a whole number of screen pixels per cell so it stays sharp at every display scale. It reacts only to the app's own moments, never to typing: it claps when an image lands in a note (paste or drop), sighs with relief when a closed tab comes back, and looks worried for 4 seconds when a note changed outside SnipMD and a choice waits (the info bar keeps the choice; Snip does not repeat it).
   - **Walking.** Each of those moments belongs to a tab, and Snip plays it on that tab: it walks sideways along the tab bar, one cell per step, slow to start and to stop, looking where it goes. It stops left of the tab's close button, which stays free, plays the moment, walks back and looks back over the bar before it turns round. A walk takes at most 1.4 s, however far the tab. If that spot is scrolled out of the strip, Snip plays the moment where it stands. A newer moment takes it to its own tab from wherever it is.
   - **Naps.** It falls asleep after 10 minutes without a save (a note reloaded from disk is not one). The next save brings a friend, the same crab with the two colours swapped (lime body, purple claws), who walks in from the right edge of the window and taps it awake. Snip turns to it, they clap together, they wave, and the friend walks off while Snip watches it go.
   - **At rest** it breathes and blinks, and now and then, at irregular times 20 to 45 seconds apart, it glances right for a moment. Only one Snip lives in the bar; the friend only visits.
   - It has no sound, no text, no click action, and screen readers skip it. With reduced motion it shows still frames: it does not walk or glance, and a save after a nap wakes it without the friend. A window without focus plays nothing.
-- Follows the Windows light/dark setting, with the Mica backdrop behind the top bar on Windows 11. No other theming in v1.
+- Follows the Windows light/dark setting, with the Mica backdrop behind the top bar on Windows 11. A theme (above) can give both their own colours; a top bar with its own colour covers the Mica.
 - System fonts (Segoe UI, Cascadia Mono / Consolas on Windows; the system font and its monospace on macOS). No web fonts, no network access at runtime.
 
 ## 5. Editor
@@ -127,7 +132,7 @@ Everything in this spec serves these three steps. The keys are the Windows ones;
 ## 7. Session and recovery
 
 - **One store**: `%APPDATA%/com.snipmd.desktop/session.json`. No localStorage.
-- Contents: open tabs in strip order (id, file path or null, content for untitled and dirty tabs, cursor, scroll, mode), active tab, last-used folder, closed-tabs list, the command menu's toggles. A session without toggles (an older file) gets the defaults.
+- Contents: open tabs in strip order (id, file path or null, content for untitled and dirty tabs, cursor, scroll, mode), active tab, last-used folder, closed-tabs list, the command menu's toggles, the theme in use with its values. A session without toggles or a theme (an older file) gets the defaults.
 - Written atomically, debounced to at most every 500 ms while typing, and immediately after: a paste, opening/closing a tab, a save, window blur, app close.
 - On startup: restore all tabs. For disk-backed tabs that were clean, read the file from disk (never trust the cached copy). For dirty ones, compare with disk and show the conflict bar if the file changed meanwhile. A tab the user makes or opens before the restore is done stays, after the restored tabs, and stays the active one; an untitled one takes a number no restored tab uses.
 - **Closed tabs**: `Ctrl+W` (or middle-click) closes immediately. A bottom info bar shows "<name> closed, with N screenshots. [Restore] Ctrl+Shift+T" for 8 seconds. `Ctrl+Shift+T` restores the most recent closed tab, including after restart. The list keeps the last 20 closed tabs or 14 days, whichever is shorter. When the close could not write the note, a bar says that its changes are not on disk until the tab is restored or a later write succeeds.
@@ -141,6 +146,7 @@ Opening a Markdown file from someone else must never run code or touch files.
 - Strict CSP in `tauri.conf.json` (no `unsafe-inline` scripts, `connect-src` none beyond IPC).
 - Rust commands only read or write paths inside an **allowed set**: files the user opened (dialog, CLI, drag-drop, single-instance forward, session restore), their `<stem>.assets/` folders, and `%APPDATA%/com.snipmd.desktop/`. Relative image paths are resolved and checked to stay inside the note's folder (no `..`, no absolute paths).
 - Asset protocol scope is extended at runtime per image file the app resolved or saved, never a folder or `**/*`.
+- A theme holds only names and values, checked against a fixed list when it is read: hex colours, font names and sizes. It cannot load anything or run code.
 - No `tauri-plugin-fs`; all file access goes through the scoped commands.
 
 ## 9. Quality bar
@@ -193,9 +199,9 @@ A held key acts once, except moving between tabs, and `Ctrl+Backspace`, `Ctrl+De
 
 **v1 — in:** tabs; new, open, save, save as; paste and drop screenshots, inline display, expand; session restore and closed-tab restore; find and replace; read mode; open via double-click, drag, CLI; follows Windows light/dark.
 
-**Added after 1.0:** the command menu and its toggles (§4), code highlighting (§5), the read-mode extras (line breaks, clickable tasks, Copy buttons, §5) and list and quote editing (§5), moving tabs (§4, §10), Snip (§4), one tab per note (§6.4).
+**Added after 1.0:** the command menu and its toggles (§4), code highlighting (§5), the read-mode extras (line breaks, clickable tasks, Copy buttons, §5) and list and quote editing (§5), moving tabs (§4, §10), Snip (§4), one tab per note (§6.4), themes from a folder (§4).
 
-**v1 — deliberately out:** theme gallery, font choice, a settings screen (choices go through the command menu); folder or outline sidebar; split view; export to HTML or PDF; sync, accounts, sharing; plugins, AI features; Linux builds.
+**v1 — deliberately out:** a theme gallery, a font picker, a settings screen (choices go through the command menu); folder or outline sidebar; split view; export to HTML or PDF; sync, accounts, sharing; plugins, AI features; Linux builds.
 
 **macOS:** in testing as §13 describes; ad-hoc signed builds until there is a Developer ID. Linux stays out.
 
@@ -257,4 +263,5 @@ Every item runs the same command as its key. `Cmd+W` closes the tab, never the w
 | 7 | Rename | Save As to the same folder; SnipMD never deletes user files |
 | 8 | Warning when quitting | None: autosave and the session already keep everything (§3.3) |
 | 9 | A companion in the app | Snip, a pixel crab in the tab bar: purple body, lime claws (no orange or red, which read as Claude's colour or as an error; no yellow, the warning colour); its friend swaps the two. One fixed look, switched off in the command menu, no colour choice. One Snip that walks to a tab's moment, not one per tab: a crab walking in every tab would cover the titles and keep the bar moving while you type (#72) |
+| 10 | Themes | A folder with names and values, not CSS: a theme from someone else is safe to use (§8) and keeps working when the app's own styles change. Chosen in the command menu (#87) |
 | — | Bundled single-file format | Not as working format (breaks plain files, costly autosave, binary diffs). TextPack export/import later (#94) |

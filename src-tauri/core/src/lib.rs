@@ -11,6 +11,7 @@ pub mod links;
 pub mod naming;
 pub mod note;
 pub mod paths;
+pub mod plugins;
 pub mod session;
 pub mod text;
 

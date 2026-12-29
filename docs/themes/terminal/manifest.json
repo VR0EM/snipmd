@@ -1,0 +1,7 @@
+{
+  "apiVersion": 0,
+  "id": "terminal",
+  "name": "Terminal",
+  "version": "1.0",
+  "theme": "theme.json"
+}

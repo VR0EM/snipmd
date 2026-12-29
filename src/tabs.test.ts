@@ -37,7 +37,7 @@ const tab = (o: Partial<TabState>): TabState => ({
 });
 const note = (text: string) => ({ text, format: { crlf: true, bom: false }, stamp: { mtimeMs: 1, size: text.length } });
 const session = (tabs: TabState[], active = tabs[0]?.id ?? ''): SessionFile => ({
-  version: 3, activeTabId: active, lastFolder: null, tabs, closedTabs: [], settings: parseSettings(undefined)
+  version: 3, activeTabId: active, lastFolder: null, tabs, closedTabs: [], settings: parseSettings(undefined), theme: null
 });
 
 const render = vi.fn();

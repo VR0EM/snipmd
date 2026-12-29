@@ -1,0 +1,7 @@
+{
+  "apiVersion": 0,
+  "id": "snip",
+  "name": "Snip",
+  "version": "1.0",
+  "theme": "theme.json"
+}

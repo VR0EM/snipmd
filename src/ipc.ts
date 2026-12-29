@@ -1,7 +1,7 @@
 // Typed wrappers around the Rust commands. No logic here.
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { DiskStamp, DroppedFiles, Expected, NoteFile, PrefixMove, SavedImage, TextFormat, WriteOutcome } from './types';
+import type { DiskStamp, DroppedFiles, Expected, NoteFile, PluginFiles, PrefixMove, SavedImage, TextFormat, WriteOutcome } from './types';
 
 /** Headers that tell Rust which tab and note an image belongs to. The path is percent-encoded (headers are ASCII). */
 function imageHeaders(tabId: string, notePath: string | null): Record<string, string> {
@@ -83,6 +83,16 @@ export function loadSessionRaw(): Promise<{ raw: string | null; setAside: string
 /** The session goes as a raw UTF-8 body, not as a JSON string inside JSON. */
 export function saveSessionRaw(json: string): Promise<void> {
   return invoke<void>('save_session', new TextEncoder().encode(json));
+}
+
+/** What is in the plugins folder, in order of name; nothing when there is no such folder. */
+export function listPlugins(): Promise<PluginFiles[]> {
+  return invoke<PluginFiles[]>('list_plugins');
+}
+
+/** Shows the plugins folder in Explorer or Finder; Rust makes it when it is not there. */
+export function openPluginsFolder(): Promise<void> {
+  return invoke<void>('open_plugins_folder');
 }
 
 export function getCliStartupFiles(): Promise<string[]> {

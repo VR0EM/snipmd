@@ -29,6 +29,7 @@ import { clearTabInfo, showError } from './infobar';
 import { basename, normPath, samePath } from './paths';
 import type { Titlebar } from './titlebar';
 import { settingsSnapshot } from './settings';
+import { currentTheme } from './theme';
 import { petMoment } from './pet';
 import { idle } from './dom';
 
@@ -190,7 +191,7 @@ export function snapshot(): SessionFile {
   const copies = getTabs().map(({ readFind, ...t }) => ({ ...t, content: diskIsSource(t) ? '' : textOf(t) }));
   // Closed tabs keep their text, also when clean: the file may be gone by the time one is restored.
   const closed: ClosedTab[] = closedTabs().map(({ closedAt, readFind, ...t }) => ({ tab: { ...t, content: textOf(t) }, closedAt: closedAt! }));
-  return { version: 3, activeTabId: activeId, lastFolder, tabs: copies, closedTabs: closed, settings: settingsSnapshot() };
+  return { version: 3, activeTabId: activeId, lastFolder, tabs: copies, closedTabs: closed, settings: settingsSnapshot(), theme: currentTheme() };
 }
 
 /**

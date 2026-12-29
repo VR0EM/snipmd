@@ -50,6 +50,21 @@ export interface ClosedTab {
 export type SettingKey = 'lineBreaks' | 'taskClicks' | 'copyCode' | 'findCount' | 'spellCheck' | 'pet';
 export type Settings = Record<SettingKey, boolean>;
 
+/** A theme's values by token (`--bg`: `#ffffff`), for light and for dark (SPEC §4). */
+export interface Theme {
+  /** The name of its folder. */
+  id: string;
+  light: Record<string, string>;
+  dark: Record<string, string>;
+}
+
+/** A folder in the plugins folder; a file that is missing, over 64 kB or not text is null. */
+export interface PluginFiles {
+  folder: string;
+  manifest: string | null;
+  theme: string | null;
+}
+
 /** Shape of %APPDATA%/com.snipmd.desktop/session.json. */
 export interface SessionFile {
   version: 3;
@@ -59,6 +74,7 @@ export interface SessionFile {
   tabs: TabState[];
   closedTabs: ClosedTab[];
   settings: Settings;
+  theme: Theme | null;
 }
 
 type InfoKind = 'info' | 'warning' | 'error';

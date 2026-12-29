@@ -15,6 +15,8 @@ import { pastePlainText } from './editor/paste';
 import { closeTabWithRestore, restoreClosedTab } from './closedTabs';
 import { IS_MAC } from './platform';
 import { mountPet, showPet } from './pet';
+import { currentTheme, initTheme } from './theme';
+import { idle } from './dom';
 import {
   getCliStartupFiles,
   onCloseRequested,
@@ -51,7 +53,7 @@ import {
 const SKELETON = `
   <header class="titlebar" id="titlebar"></header>
   <div class="infobar-host" id="infoTop"></div>
-  <main class="workspace">
+  <main class="workspace" id="workspace">
     <div class="editor-pane" id="editorPane"></div>
     <div class="read-pane" id="readPane" tabindex="-1" hidden></div>
   </main>
@@ -103,6 +105,7 @@ const COMMANDS: readonly Command[] = [
   { id: 'replace', title: 'Replace', get keys() { return IS_MAC ? 'Ctrl+Alt+F' : 'Ctrl+H'; }, run: () => find(true) },
   { id: 'tab-left', title: 'Move Tab Left', keys: 'Ctrl+Shift+PageUp', run: () => moveActive(-1) },
   { id: 'tab-right', title: 'Move Tab Right', keys: 'Ctrl+Shift+PageDown', run: () => moveActive(1) },
+  { id: 'theme', title: 'Theme…', keepOpen: true, run: () => import('./themes').then((m) => m.openThemes()) },
   { id: 'command-menu', title: 'Command Menu', keys: 'Ctrl+Shift+P', run: () => toggleCommandMenu(menuRows) },
   ...(Object.keys(SETTINGS) as SettingKey[]).map((key): Command => ({
     id: `toggle:${key}`,
@@ -135,7 +138,7 @@ function tabKeyFor(e: KeyboardEvent): (() => unknown) | undefined {
 const runCommand = (id: string): unknown => COMMANDS.find((c) => c.id === id)?.run();
 
 /** The menu lists every command but itself: picking it would only close and reopen the menu. */
-const menuRows = () => COMMANDS.filter((c) => c.id !== 'command-menu');
+const menuRows = COMMANDS.filter((c) => c.id !== 'command-menu');
 
 /**
  * SPEC §10. The command for a Ctrl (or Meta) key, read from the labels: `e.key` lower-cased with
@@ -240,6 +243,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
   mountPet(titlebar.petSlot, getSetting('pet'), (id) => titlebar.tabEl(id));
   document.documentElement.classList.toggle('mica', mica);
+  initTheme([byId('titlebar'), byId('workspace')], session?.theme ?? null);
   if (session) await restore(session);
   else if (startFiles.length === 0) await newUntitled();
   // Writes start only now: a blur during the restore must not store an empty session over the real one.
@@ -269,4 +273,5 @@ export async function startApp(root: HTMLElement): Promise<void> {
   await openPaths(startFiles);
   if (getTabs().length === 0) await newUntitled(); // none of them opened: the errors are on screen, the window needs a tab
   markReady();
+  if (currentTheme()) idle(() => void import('./themes').then((m) => m.refreshTheme()));
 }

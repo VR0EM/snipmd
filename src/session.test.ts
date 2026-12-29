@@ -17,7 +17,8 @@ describe('parseSession', () => {
         { id: 'b', title: 'Untitled-3', filePath: null, content: 'x', dirty: true, mode: 'read', cursor: 0, scrollTop: 0, disk: null, format: null }
       ],
       closedTabs: [],
-      settings: { lineBreaks: true, taskClicks: false, copyCode: true, findCount: false, spellCheck: true, pet: false }
+      settings: { lineBreaks: true, taskClicks: false, copyCode: true, findCount: false, spellCheck: true, pet: false },
+      theme: { id: 'paper', light: { '--bg': '#faf5e9' }, dark: {} }
     };
     expect(parseSession(JSON.stringify(s))).toEqual(s);
   });
@@ -25,6 +26,15 @@ describe('parseSession', () => {
   it('a session written before the command menu gets the default toggles', () => {
     const s = parseSession(JSON.stringify({ tabs: [{ id: 'a' }] }))!;
     expect(s.settings).toEqual(parseSettings(undefined));
+  });
+
+  it.each([undefined, null, 'paper', 5, [], {}, { id: 3, light: {}, dark: {} }])('a theme written as %j is no theme', (theme) => {
+    expect(parseSession(JSON.stringify({ tabs: [{ id: 'a' }], theme }))!.theme).toBeNull();
+  });
+
+  it('a damaged theme keeps what can be used, so the start goes on', () => {
+    const theme = { id: 'paper', light: { '--bg': '#faf5e9', '--text': 4, display: 'none' }, dark: null };
+    expect(parseSession(JSON.stringify({ tabs: [{ id: 'a' }], theme }))!.theme).toEqual({ id: 'paper', light: { '--bg': '#faf5e9' }, dark: {} });
   });
 
   it('reads the prototype format', () => {
@@ -107,7 +117,7 @@ describe('session writes', () => {
     vi.mocked(info.clearInfo).mockReset();
     m = await import('./session');
     n = 0;
-    m.bindSessionSource(() => ({ version: 3, activeTabId: `a${++n}`, lastFolder: null, tabs: [], closedTabs: [], settings: parseSettings(undefined) }));
+    m.bindSessionSource(() => ({ version: 3, activeTabId: `a${++n}`, lastFolder: null, tabs: [], closedTabs: [], settings: parseSettings(undefined), theme: null }));
   });
   afterEach(() => vi.useRealTimers());
 
@@ -160,7 +170,7 @@ describe('session writes', () => {
   });
 
   it('a failed write is retried by the next save of the same snapshot', async () => {
-    m.bindSessionSource(() => ({ version: 3, activeTabId: 'a', lastFolder: null, tabs: [], closedTabs: [], settings: parseSettings(undefined) }));
+    m.bindSessionSource(() => ({ version: 3, activeTabId: 'a', lastFolder: null, tabs: [], closedTabs: [], settings: parseSettings(undefined), theme: null }));
     vi.mocked(ipc.saveSessionRaw).mockRejectedValueOnce(new Error('locked'));
     await m.flushSession();
     await m.flushSession();

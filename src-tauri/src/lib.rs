@@ -2,7 +2,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::fs;
 use std::io::ErrorKind;
-use snipmd_core::{assets::{self, assets_dir_for}, atomic, cleanup, links::encode_link_path, naming, note::{self, note_name, DiskStamp, Expected, NoteFile, WriteOutcome}, paths::{self, resolve_image, AllowedSet}, session, text::TextFormat};
+use snipmd_core::{assets::{self, assets_dir_for}, atomic, cleanup, links::encode_link_path, naming, note::{self, note_name, DiskStamp, Expected, NoteFile, WriteOutcome}, paths::{self, resolve_image, AllowedSet}, plugins::{self, PluginFiles}, session, text::TextFormat};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
@@ -422,6 +422,20 @@ fn load_session(app: AppHandle) -> Result<SessionLoad, String> {
 }
 
 #[tauri::command(async)]
+fn list_plugins(app: AppHandle) -> Result<Vec<PluginFiles>, String> {
+    plugins::list(&app_data(&app)?.join("plugins")).map_err(|e| format!("Failed to read the plugins folder: {e}"))
+}
+
+/// Shows the plugins folder in Explorer or Finder, made here when it is not there yet.
+#[tauri::command(async)]
+fn open_plugins_folder(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = app_data(&app)?.join("plugins");
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create the plugins folder: {e}"))?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
 fn save_session(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let json = std::str::from_utf8(raw_body(&request)?).map_err(|_| "Session is not UTF-8 text".to_string())?;
     let mut parsed: Value = serde_json::from_str(json).map_err(|e| format!("Invalid session JSON: {e}"))?;
@@ -529,6 +543,8 @@ pub fn run() {
             claim_new_note,
             load_session,
             save_session,
+            list_plugins,
+            open_plugins_folder,
             get_cli_startup_files,
             pick_open,
             pick_save,

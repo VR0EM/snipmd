@@ -119,8 +119,10 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font: var(--fs-ui)/1.4 var(--font-ui); overflow: hidden; -webkit-font-smoothing: auto; }
+body { background: var(--bg); overflow: hidden; -webkit-font-smoothing: auto; }
 #app { display: flex; flex-direction: column; }
+/* On each part and not on the body, so a part with a theme's values (theme.ts) uses its own. */
+:where(#app > *) { color: var(--text); font: var(--fs-ui)/1.4 var(--font-ui); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
 [hidden] { display: none !important; }
 :focus { outline: none; }
@@ -288,9 +290,8 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line-strong
 .read-view li > input[type='checkbox']:first-child, .read-view li > p:first-child > input[type='checkbox']:first-child { margin-left: -1.3em; }
 @keyframes fade-in { from { opacity: 0; } }
 
-/* Find and replace panel (CodeMirror search, SPEC §5 and §10) */
-.editor-pane .cm-panels { background: var(--chrome); color: var(--text); border-color: var(--line); font: var(--fs-ui) var(--font-ui); }
-:root.mica .editor-pane .cm-panels { background: var(--bg); }
+/* Find and replace panel (CodeMirror search, SPEC §5 and §10). The chrome is painted over the page: with Mica it is transparent. */
+.editor-pane .cm-panels { background: linear-gradient(var(--chrome), var(--chrome)) var(--bg); color: var(--text); border-color: var(--line); font: var(--fs-ui) var(--font-ui); }
 .editor-pane .cm-panels-top { border-bottom: 1px solid var(--line); }
 .editor-pane .cm-panels-bottom { border-top: 1px solid var(--line); }
 .editor-pane .cm-search { position: relative; padding: 6px 44px 6px var(--s4); line-height: 36px; }
@@ -311,8 +312,7 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line-strong
 .editor-pane .cm-searchMatch-selected { background: var(--match-current); }
 
 /* Find in read mode: the same bar, above the note, and its matches as CSS custom highlights (SPEC §5). */
-.read-find { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); padding: 10px 44px 10px var(--s4); border-bottom: 1px solid var(--line); background: var(--chrome); font: var(--fs-ui) var(--font-ui); }
-:root.mica .read-find { background: var(--bg); }
+.read-find { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); padding: 10px 44px 10px var(--s4); border-bottom: 1px solid var(--line); background: linear-gradient(var(--chrome), var(--chrome)) var(--bg); font: var(--fs-ui) var(--font-ui); }
 ::highlight(read-find) { background-color: var(--match); }
 ::highlight(read-find-current) { background-color: var(--match-current); }
 

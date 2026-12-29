@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { toggleCommandMenu, type Command } from './commandMenu';
+import { showMenu, toggleCommandMenu, type Command } from './commandMenu';
 import { mountInfobar } from './infobar';
 
 let top: HTMLElement;
@@ -16,7 +16,7 @@ const type = (v: string) => {
   input().value = v;
   input().dispatchEvent(new Event('input', { bubbles: true }));
 };
-const open = () => toggleCommandMenu(() => list);
+const open = () => toggleCommandMenu(list);
 
 beforeEach(() => {
   top = document.createElement('div');
@@ -75,6 +75,21 @@ describe('command menu', () => {
     for (let i = 0; i < 3; i++) input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }));
     expect(run).toHaveBeenCalledTimes(1);
     expect(on).toBe(true);
+  });
+
+  it('a command with rows of its own keeps the bar open and the focus in the field until it shows them', () => {
+    list.push({ id: 'more', title: 'More…', keepOpen: true, run: () => run('more') });
+    open();
+    type('more');
+    press('Enter');
+    expect(run).toHaveBeenCalledWith('more');
+    expect(document.activeElement).toBe(input());
+    showMenu('More', 'Choose one', [{ title: 'One', run: () => run('one') }]);
+    expect(rows().map((r) => r.textContent)).toEqual(['One']);
+    expect([input().getAttribute('aria-label'), input().placeholder]).toEqual(['More', 'Choose one']);
+    expect(document.activeElement).toBe(input());
+    open();
+    expect(top.children).toHaveLength(0);
   });
 
   it('a toggle keeps the bar open and flips aria-checked', () => {

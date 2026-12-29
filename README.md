@@ -34,6 +34,7 @@ Notes are plain Markdown files with an image folder next to them (`labo-04.md` +
 - **Command menu** (`Ctrl+Shift+P`) for every command and the few options there are.
 - **Find and replace** with a match count (find works in read mode too), and lists that keep their numbering as you edit.
 - **Looks like your system**: light or dark, with Mica behind the tabs on Windows 11.
+- **Or like you**: a [theme](docs/themes.md) changes the colours, fonts and text sizes. It is a folder with two small text files, and it can do nothing else.
 - **Snip**, a small crab next to your tabs that walks to the tab where a screenshot lands and claps there, and naps when you do (a friend wakes it). It never asks for anything; switch it off in the command menu.
 
 ## Safe with notes from others
